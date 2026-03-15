@@ -5,6 +5,7 @@ import 'config/routes.dart' show AppRouter;
 import 'config/theme.dart';
 import 'providers/auth_provider.dart';
 import 'providers/theme_provider.dart';
+import 'widgets/chat_bubble.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,6 +41,14 @@ class VonBlogApp extends StatelessWidget {
       darkTheme: AppTheme.darkTheme(),
       themeMode: tp.isDark ? ThemeMode.dark : ThemeMode.light,
       routerConfig: AppRouter.router,
+      builder: (context, child) {
+        return Stack(
+          children: [
+            child ?? const SizedBox.shrink(),
+            const ChatBubble(),
+          ],
+        );
+      },
     );
   }
 }

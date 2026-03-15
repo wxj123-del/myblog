@@ -163,6 +163,16 @@ class ApiService {
     }
   }
 
+  // ==================== Chat ====================
+
+  Future<Map<String, dynamic>> sendChat(String message, List<Map<String, String>> history) async {
+    final response = await _dio.post('/chat', data: {
+      'message': message,
+      'history': history,
+    });
+    return response.data;
+  }
+
   // ==================== Stats ====================
 
   Future<Map<String, dynamic>> getStats() async {

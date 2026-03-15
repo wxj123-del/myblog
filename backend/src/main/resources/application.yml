@@ -51,3 +51,7 @@ blog:
     max-size: 10MB
   notification:
     enabled: true
+  ai:
+    api-key: ${AI_API_KEY:}
+    api-url: ${AI_API_URL:https://api.siliconflow.cn/v1/chat/completions}
+    model: ${AI_MODEL:Qwen/Qwen2.5-7B-Instruct}
