@@ -53,5 +53,5 @@ blog:
     enabled: true
   ai:
     api-key: ${AI_API_KEY:}
-    api-url: ${AI_API_URL:https://api.siliconflow.cn/v1/chat/completions}
-    model: ${AI_MODEL:Qwen/Qwen2.5-7B-Instruct}
+    api-url: ${AI_API_URL:https://open.bigmodel.cn/api/paas/v4/chat/completions}
+    model: ${AI_MODEL:glm-4-flash}
