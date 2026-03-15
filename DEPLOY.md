@@ -1,201 +1,154 @@
-# 部署指南
+# VON's Blog 部署指南
 
-## 一、后端部署（Hetzner CX22）
+## 架构
 
-### 1. 购买服务器
-- 访问 [Hetzner Cloud](https://www.hetzner.com/cloud)
-- 选择 CX22（2vCPU / 4GB RAM / 40GB SSD）约 €4.85/月
-- 地区推荐：Falkenstein（德国）或 Ashburn（美东）
-- 系统选 Ubuntu 22.04
+```
+用户 → Cloudflare Pages (前端) → Cloudflare DNS → Hetzner CX22 (后端+DB)
+       vonblog.pages.dev            api.vonblog.com    Nginx → Spring Boot → MySQL
+```
 
-### 2. 初始化服务器
+## 1. 服务器准备 (Hetzner CX22)
+
+### 购买服务器
+- 登录 https://console.hetzner.cloud
+- 创建 CX22 实例：2C4G, €4.85/月
+- 选择 Ubuntu 22.04
+- 添加 SSH key
+
+### 初始化服务器
 ```bash
-# SSH 登录
-ssh root@your-server-ip
+ssh root@YOUR_SERVER_IP
 
 # 更新系统
 apt update && apt upgrade -y
 
-# 安装 JDK 17
-apt install -y openjdk-17-jdk
+# 安装 Docker
+curl -fsSL https://get.docker.com | sh
+apt install -y docker-compose-plugin
 
-# 安装 MySQL 8
-apt install -y mysql-server
-mysql_secure_installation
-
-# 创建数据库
-mysql -u root -p
-> CREATE DATABASE vonblog DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-> CREATE USER 'vonblog'@'localhost' IDENTIFIED BY 'your_strong_password';
-> GRANT ALL PRIVILEGES ON vonblog.* TO 'vonblog'@'localhost';
-> FLUSH PRIVILEGES;
-> EXIT;
-
-# 安装 Nginx（可选，反代用）
-apt install -y nginx
+# 创建项目目录
+mkdir -p /opt/vonblog
 ```
 
-### 3. 配置 Nginx 反代
-```nginx
-# /etc/nginx/sites-available/vonblog
-server {
-    listen 80;
-    server_name api.vonblog.com;
+## 2. 部署后端
 
-    location / {
-        proxy_pass http://127.0.0.1:8080;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
-```
-
+### 上传代码
 ```bash
-ln -s /etc/nginx/sites-available/vonblog /etc/nginx/sites-enabled/
-nginx -t && systemctl restart nginx
-
-# 配置 SSL（免费）
-apt install -y certbot python3-certbot-nginx
-certbot --nginx -d api.vonblog.com
+# 在本地
+scp -r E:\myblog\backend root@YOUR_SERVER_IP:/opt/vonblog/
+scp E:\myblog\docker-compose.yml root@YOUR_SERVER_IP:/opt/vonblog/
+scp E:\myblog\nginx.conf root@YOUR_SERVER_IP:/opt/vonblog/
+scp E:\myblog\.env.example root@YOUR_SERVER_IP:/opt/vonblog/.env
 ```
 
-### 4. 部署后端
+### 配置环境变量
 ```bash
-# 本地打包
-cd E:\myblog\backend
-mvnw clean package -DskipTests
-
-# 上传到服务器
-scp target/vonblog-backend-1.0.0.jar root@your-server-ip:/opt/vonblog/
-
-# 在服务器上创建配置文件
-cat > /opt/vonblog/application-prod.yml << 'EOF'
-server:
-  port: 8080
-
-spring:
-  datasource:
-    url: jdbc:mysql://localhost:3306/vonblog?useUnicode=true&characterEncoding=utf-8&serverTimezone=UTC
-    username: vonblog
-    password: your_strong_password
-
-  mail:
-    host: smtp.qq.com
-    port: 465
-    username: your_email@qq.com
-    password: your_smtp_auth_code
-
-jwt:
-  secret: your-production-secret-key-at-least-256-bits-long-here
-
-blog:
-  admin:
-    username: admin
-    password: YourStrongAdminPassword123!
-    email: your_email@qq.com
-EOF
-
-# 创建 systemd 服务
-cat > /etc/systemd/system/vonblog.service << 'EOF'
-[Unit]
-Description=VON Blog Backend
-After=network.target mysql.service
-
-[Service]
-Type=simple
-User=root
-WorkingDirectory=/opt/vonblog
-ExecStart=/usr/bin/java -jar -Dspring.profiles.active=prod -Dspring.config.additional-location=/opt/vonblog/application-prod.yml vonblog-backend-1.0.0.jar
-Restart=always
-RestartSec=10
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-# 启动服务
-systemctl daemon-reload
-systemctl enable vonblog
-systemctl start vonblog
-systemctl status vonblog
+ssh root@YOUR_SERVER_IP
+cd /opt/vonblog
+nano .env
+# 修改所有密码和密钥！
 ```
 
-## 二、前端部署（Cloudflare Pages）
+### 启动服务
+```bash
+cd /opt/vonblog
+docker compose up -d --build
+docker compose logs -f  # 查看日志
+```
 
-### 1. 本地构建
+### 验证
+```bash
+curl http://localhost:8080/api/stats
+# 应返回 {"code":200,"message":"success","data":{...}}
+```
+
+## 3. 域名配置 (Cloudflare)
+
+### 添加 DNS 记录
+- `api.vonblog.com` → A 记录 → YOUR_SERVER_IP (Proxy 开启)
+
+### SSL 设置
+- Cloudflare Dashboard → SSL/TLS → Full (strict)
+- Edge Certificates → Always Use HTTPS: ON
+
+### 服务器 Nginx 配置 (已包含在 nginx.conf)
+Cloudflare Proxy 模式下，Nginx 监听 80 即可，SSL 由 Cloudflare 处理。
+
+## 4. 部署前端 (Cloudflare Pages)
+
+### 构建生产版本
 ```bash
 cd E:\myblog\frontend
-
-# 设置生产 API 地址
 flutter build web --release --dart-define=API_BASE_URL=https://api.vonblog.com/api
-
-# 构建产物在 build/web/ 目录
 ```
 
-### 2. 部署到 Cloudflare Pages
+### 方式一：直接上传
+1. 登录 https://dash.cloudflare.com
+2. Pages → Create a project → Direct Upload
+3. 上传 `E:\myblog\frontend\build\web` 目录
+4. 项目名称: vonblog
 
-**方式 A：通过 Git（推荐）**
-1. 将代码推到 GitHub
-2. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com/)
-3. Pages → 创建项目 → 连接 GitHub
-4. 构建设置：
-   - 构建命令：`flutter build web --release --dart-define=API_BASE_URL=https://api.vonblog.com/api`
-   - 输出目录：`build/web`
-5. 部署
+### 方式二：Git 集成
+1. 推送代码到 GitHub/GitLab
+2. Cloudflare Pages → Connect to Git
+3. Build settings:
+   - Framework: None
+   - Build command: (留空，手动上传 build 产物)
+   - Output directory: `frontend/build/web`
 
-**方式 B：直接上传**
-1. 登录 Cloudflare Dashboard
-2. Pages → 创建项目 → 直接上传
-3. 将 `build/web/` 目录拖入
-4. 部署完成后会得到 `xxx.pages.dev` 域名
+### 自定义域名
+- Cloudflare Pages → Custom domains → 添加 `vonblog.pages.dev` 或自定义域名
 
-### 3. 自定义域名（可选）
-- 在 Cloudflare Pages 设置中添加自定义域名
-- 如 `blog.vonblog.com`
-- Cloudflare 会自动配置 DNS 和 SSL
+## 5. CORS 配置
 
-## 三、域名配置
-
-推荐在 Cloudflare 管理域名：
-- `vonblog.com` → Cloudflare Pages（前端）
-- `api.vonblog.com` → Hetzner 服务器（后端）
-
-## 四、CORS 配置
-
-部署后记得更新后端 `CorsConfig.java` 中的允许域名：
-```java
-config.setAllowedOrigins(List.of(
-    "https://vonblog.com",
-    "https://blog.vonblog.com",
-    "https://vonblog.pages.dev"
-));
+确保后端 `CorsConfig.java` 包含生产域名：
+```
+https://vonblog.pages.dev
+https://yourdomain.com  (如果使用自定义域名)
 ```
 
-## 五、费用总结
+## 6. 运维
 
-| 项目 | 费用 | 周期 |
-|------|------|------|
-| Hetzner CX22 | ~€4.85 (≈35元) | /月 |
-| Cloudflare Pages | 免费 | - |
-| 域名 (.com) | ~60元 | /年 |
-| SSL | 免费 (Let's Encrypt) | - |
-| **总计** | **约 40元/月** | |
-
-## 六、维护命令
-
+### 查看日志
 ```bash
-# 查看后端日志
-journalctl -u vonblog -f
-
-# 重启后端
-systemctl restart vonblog
-
-# 更新后端
-scp target/vonblog-backend-1.0.0.jar root@your-server-ip:/opt/vonblog/
-ssh root@your-server-ip "systemctl restart vonblog"
-
-# 数据库备份
-mysqldump -u vonblog -p vonblog > backup_$(date +%Y%m%d).sql
+docker compose logs -f backend
+docker compose logs -f db
 ```
+
+### 重启服务
+```bash
+docker compose restart backend
+```
+
+### 更新部署
+```bash
+cd /opt/vonblog
+git pull  # 或重新 scp
+docker compose up -d --build
+```
+
+### 数据库备份
+```bash
+docker compose exec db mysqldump -u vonblog -pvonblog123 vonblog > backup_$(date +%Y%m%d).sql
+```
+
+### 数据库恢复
+```bash
+docker compose exec -T db mysql -u vonblog -pvonblog123 vonblog < backup.sql
+```
+
+## 费用
+
+| 项目 | 费用 |
+|------|------|
+| Hetzner CX22 | €4.85/月 (~35 RMB) |
+| Cloudflare Pages | 免费 |
+| 域名 (可选) | ~60 RMB/年 |
+| **总计** | **~35 RMB/月** |
+
+## 注意事项
+
+- ⚠️ 首次部署后立即修改 admin 密码
+- ⚠️ 修改 JWT_SECRET 为随机长字符串
+- ⚠️ 服务器在海外，无需 ICP 备案
+- ⚠️ 上传的图片存储在 Docker volume `uploads_data` 中，备份时注意

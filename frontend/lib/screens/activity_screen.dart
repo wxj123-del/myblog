@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:timeago/timeago.dart' as timeago;
+import '../config/api.dart';
 import '../config/theme.dart';
 import '../providers/theme_provider.dart';
 import '../providers/auth_provider.dart';
@@ -425,7 +426,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
   }
 
   Widget _buildImageGrid(AppColors c, List<String> images) {
-    const baseUrl = 'http://localhost:8080';
+    final baseUrl = ApiConfig.baseUrl.replaceAll('/api', '');
     if (images.length == 1) {
       return GestureDetector(
         onTap: () => _showImage(context, '$baseUrl${images[0]}'),
