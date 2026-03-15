@@ -1,0 +1,53 @@
+server:
+  port: 8080
+
+spring:
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+  datasource:
+    url: jdbc:mysql://localhost:3306/vonblog?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: root
+    password: "123456"
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        format_sql: true
+
+  mail:
+    host: smtp.qq.com
+    port: 465
+    username: your_email@qq.com
+    password: your_smtp_password
+    properties:
+      mail:
+        smtp:
+          auth: true
+          ssl:
+            enable: true
+          starttls:
+            enable: true
+
+# JWT 配置
+jwt:
+  secret: your-256-bit-secret-key-change-this-in-production-please
+  expiration: 86400000  # 24 hours
+
+# 博客配置
+blog:
+  admin:
+    username: admin
+    password: admin123  # 首次启动后请修改
+    email: admin@vonblog.com
+  upload:
+    path: E:/myblog/uploads/
+    max-size: 10MB
+  notification:
+    enabled: true

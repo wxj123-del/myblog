@@ -1,0 +1,11 @@
+{
+  "name": "VON's Blog",
+  "short_name": "VON Blog",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0A0E1A",
+  "theme_color": "#00D4FF",
+  "description": "VON's Blog - 记录技术·分享生活·探索世界",
+  "orientation": "portrait-primary",
+  "prefer_related_applications": false
+}
